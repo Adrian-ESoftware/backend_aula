@@ -4,6 +4,7 @@ import { CreateSituationsSeeds } from './seeds/create-situations-seeds';
 import { CreateUsersSeed } from './seeds/CreateUsersSeed';
 import { CreateProductSituationsSeeds } from './seeds/create-product-situations-seeds';
 import { CreateProductCategoriesSeeds } from './seeds/create-product-categories-seeds';
+import { CreateProductsSeed } from './seeds/CreateProductsSeed';
 
 const run = async (): Promise<void> => {
   try {
@@ -26,6 +27,10 @@ const run = async (): Promise<void> => {
     console.log('Executando seeds de categorias de produtos...');
     const productCategoriesSeed = new CreateProductCategoriesSeeds(AppDataSource);
     await productCategoriesSeed.execute();
+
+    console.log('Executando seeds de produtos...');
+    const productsSeed = new CreateProductsSeed(AppDataSource);
+    await productsSeed.run(AppDataSource);
 
     console.log('Todas as seeds foram finalizadas com sucesso.');
   } catch (error) {

@@ -9,7 +9,7 @@ import { PaginationService } from '../services/pagination.service';
 
 const router = Router();
 
-const userSchema = yup.object({
+const baseUserFields = {
   name: yup
     .string()
     .trim()
@@ -27,7 +27,22 @@ const userSchema = yup.object({
     .integer('O campo situação deve ser um número inteiro.')
     .positive('O campo situação deve ser um ID válido.')
     .required('O campo situação é obrigatório.'),
-  password: yup.string().optional(),
+};
+
+const createUserSchema = yup.object({
+  ...baseUserFields,
+  password: yup
+    .string()
+    .required('O campo senha é obrigatório.')
+    .min(6, 'O campo senha deve ter no mínimo 6 caracteres.'),
+});
+
+const updateUserSchema = yup.object({
+  ...baseUserFields,
+  password: yup
+    .string()
+    .min(6, 'O campo senha deve ter no mínimo 6 caracteres.')
+    .optional(),
 });
 
 const parseUserId = (rawId: string | string[]): number | null => {
@@ -104,7 +119,7 @@ router.get('/users/:id', async (req: Request, res: Response): Promise<void> => {
 // 3. POST /users - Cadastro com validação Yup
 router.post('/users', async (req: Request, res: Response): Promise<void> => {
   try {
-    const data = await userSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+    const data = await createUserSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
 
     const userRepository = AppDataSource.getRepository(Users);
     const existingUser = await userRepository.findOne({
@@ -124,9 +139,7 @@ router.post('/users', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const hashedPassword = data.password
-      ? await bcrypt.hash(data.password, 10)
-      : await bcrypt.hash('123456', 10);
+    const hashedPassword = await bcrypt.hash(data.password, 10);
 
     const newUser = userRepository.create({
       name: data.name,
@@ -156,7 +169,7 @@ router.put('/users/:id', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const data = await userSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+    const data = await updateUserSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
 
     const userRepository = AppDataSource.getRepository(Users);
     const user = await userRepository.findOneBy({ id });

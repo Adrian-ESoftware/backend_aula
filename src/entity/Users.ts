@@ -20,8 +20,8 @@ export class Users {
   @Column({ type: 'varchar', length: 180, unique: true })
   email!: string;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  password!: string | null;
+  @Column({ type: 'varchar', length: 255 })
+  password!: string;
 
   @Column({ name: 'recover_password', type: 'varchar', length: 255, nullable: true })
   recoverPassword!: string | null;

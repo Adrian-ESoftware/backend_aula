@@ -1,4 +1,7 @@
 import { Request, Response, Router } from 'express';
+import slugify from 'slugify';
+import { Not } from 'typeorm';
+import * as yup from 'yup';
 import { AppDataSource } from '../data-source';
 import { Product } from '../entity/Product';
 import { ProductCategory } from '../entity/ProductCategory';
@@ -6,6 +9,15 @@ import { ProductSituation } from '../entity/ProductSituation';
 import { PaginationService } from '../services/pagination.service';
 
 const router = Router();
+
+const productSchema = yup.object({
+  name: yup
+    .string()
+    .trim()
+    .required('O campo name é obrigatório.')
+    .min(3, 'O campo name deve ter no mínimo 3 caracteres.')
+    .max(255, 'O campo name deve ter no máximo 255 caracteres.'),
+});
 
 // 1. Listar produtos com paginação e relacionamentos
 const listProducts = async (req: Request, res: Response): Promise<void> => {
@@ -80,16 +92,19 @@ router.get('/products/:id', viewProduct);
 // 3. Cadastrar novo produto
 const createProduct = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, productSituationId, productCategoryId, price, description } = req.body;
+    const validated = await productSchema.validate(req.body, { abortEarly: false });
+    const { productSituationId, productCategoryId, price, description } = req.body;
+    const slug = slugify(validated.name, { lower: true });
 
-    if (!name || typeof name !== 'string' || !name.trim()) {
+    const productRepo = AppDataSource.getRepository(Product);
+    const existingSlug = await productRepo.findOne({ where: { slug } });
+    if (existingSlug) {
       res.status(400).json({
-        message: 'O campo name é obrigatório.',
+        message: 'Já existe um produto cadastrado com este slug.',
       });
       return;
     }
 
-    const productRepo = AppDataSource.getRepository(Product);
     const categoryRepo = AppDataSource.getRepository(ProductCategory);
     const situationRepo = AppDataSource.getRepository(ProductSituation);
 
@@ -114,7 +129,8 @@ const createProduct = async (req: Request, res: Response): Promise<void> => {
     }
 
     const newProduct = productRepo.create({
-      name: name.trim(),
+      name: validated.name,
+      slug,
       productSituationId: productSituationId ? Number(productSituationId) : null,
       productCategoryId: productCategoryId ? Number(productCategoryId) : null,
       price: price !== undefined ? Number(price) : null,
@@ -129,6 +145,13 @@ const createProduct = async (req: Request, res: Response): Promise<void> => {
     });
     return;
   } catch (error: any) {
+    if (error instanceof yup.ValidationError) {
+      res.status(400).json({
+        message: error.errors?.[0] || error.message,
+        errors: error.errors,
+      });
+      return;
+    }
     res.status(500).json({
       message: error?.message || 'Erro ao cadastrar produto.',
     });
@@ -162,9 +185,26 @@ const editProduct = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const { name, productSituationId, productCategoryId, price, description } = req.body;
+    const validated = await productSchema.validate(req.body, { abortEarly: false });
+    const slug = slugify(validated.name, { lower: true });
 
-    if (name) product.name = String(name).trim();
+    const existingSlug = await productRepo.findOne({
+      where: {
+        slug,
+        id: Not(parsedId),
+      },
+    });
+    if (existingSlug) {
+      res.status(400).json({
+        message: 'Já existe outro produto cadastrado com este slug.',
+      });
+      return;
+    }
+
+    const { productSituationId, productCategoryId, price, description } = req.body;
+
+    product.name = validated.name;
+    product.slug = slug;
     if (price !== undefined) product.price = Number(price);
     if (description !== undefined) product.description = description;
 
@@ -204,6 +244,13 @@ const editProduct = async (req: Request, res: Response): Promise<void> => {
     });
     return;
   } catch (error: any) {
+    if (error instanceof yup.ValidationError) {
+      res.status(400).json({
+        message: error.errors?.[0] || error.message,
+        errors: error.errors,
+      });
+      return;
+    }
     res.status(500).json({
       message: error?.message || 'Erro ao atualizar produto.',
     });

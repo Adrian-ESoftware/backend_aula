@@ -4,8 +4,12 @@ import { getMetadataArgsStorage } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app';
 import { AppDataSource } from '../src/data-source';
+import { Product } from '../src/entity/Product';
+import { ProductCategory } from '../src/entity/ProductCategory';
+import { ProductSituation } from '../src/entity/ProductSituation';
 import { Situation } from '../src/entity/Situation';
 import { Users } from '../src/entity/Users';
+import { CreateProductsSeed } from '../src/seeds/CreateProductsSeed';
 import { CreateUsersSeed } from '../src/seeds/CreateUsersSeed';
 
 describe('Users entity, controller and seed', () => {
@@ -60,15 +64,16 @@ describe('Users entity, controller and seed', () => {
       expect(notFoundRes.body.message).toContain('Usuário não encontrado');
     });
 
-    it('POST /users valida Yup (nome curto, email inválido, situation ausente)', async () => {
+    it('POST /users valida Yup (nome curto, email inválido, password curto/ausente, situation ausente)', async () => {
       const res = await request(app).post('/users').send({
         name: 'Jo',
         email: 'invalido',
+        password: '123',
       });
 
       expect(res.status).toBe(400);
       expect(res.body.errors).toBeDefined();
-      expect(res.body.errors.length).toBeGreaterThanOrEqual(3);
+      expect(res.body.errors.length).toBeGreaterThanOrEqual(4);
     });
 
     it('POST /users bloqueia e-mail duplicado e situação inexistente, e cria usuário válido (201)', async () => {
@@ -94,6 +99,7 @@ describe('Users entity, controller and seed', () => {
       const dupRes = await request(app).post('/users').send({
         name: 'João Silva',
         email: 'dup@example.com',
+        password: '123456',
         situation: 1,
       });
       expect(dupRes.status).toBe(400);
@@ -101,6 +107,7 @@ describe('Users entity, controller and seed', () => {
       const badSitRes = await request(app).post('/users').send({
         name: 'João Silva',
         email: 'novo@example.com',
+        password: '123456',
         situation: 99,
       });
       expect(badSitRes.status).toBe(400);
@@ -108,6 +115,7 @@ describe('Users entity, controller and seed', () => {
       const okRes = await request(app).post('/users').send({
         name: 'João Silva',
         email: 'novo@example.com',
+        password: '123456',
         situation: 1,
       });
       expect(okRes.status).toBe(201);
@@ -209,6 +217,76 @@ describe('Users entity, controller and seed', () => {
       await seed.run(mockDataSource);
 
       expect(mockSave).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ProductController slug e CreateProductsSeed', () => {
+    it('POST /products gera slug automaticamente e bloqueia slug duplicado', async () => {
+      const mockProductRepo = {
+        findOne: vi.fn().mockResolvedValueOnce({ id: 1, slug: 'nintendo-shop' }).mockResolvedValueOnce(null),
+        create: vi.fn((data: any) => ({ id: 2, ...data })),
+        save: vi.fn(async (p: any) => p),
+      };
+      vi.spyOn(AppDataSource, 'getRepository').mockImplementation((entity: any) => {
+        if (entity === Product) return mockProductRepo as any;
+        return {} as any;
+      });
+
+      const dupRes = await request(app).post('/products').send({ name: 'Nintendo Shop' });
+      expect(dupRes.status).toBe(400);
+
+      const okRes = await request(app).post('/products').send({ name: 'PlayStation Store' });
+      expect(okRes.status).toBe(201);
+      expect(okRes.body.product.slug).toBe('playstation-store');
+    });
+
+    it('PUT /products/:id atualiza slug e bloqueia duplicidade com outro registro', async () => {
+      const existing = { id: 2, name: 'PlayStation Store', slug: 'playstation-store' };
+      const mockProductRepo = {
+        findOneBy: vi.fn().mockResolvedValue(existing),
+        findOne: vi.fn().mockResolvedValueOnce({ id: 1, slug: 'nintendo-shop' }).mockResolvedValueOnce(null),
+        save: vi.fn(async (p: any) => p),
+      };
+      vi.spyOn(AppDataSource, 'getRepository').mockImplementation((entity: any) => {
+        if (entity === Product) return mockProductRepo as any;
+        return {} as any;
+      });
+
+      const dupRes = await request(app).put('/products/2').send({ name: 'Nintendo Shop' });
+      expect(dupRes.status).toBe(400);
+
+      const okRes = await request(app).put('/products/2').send({ name: 'Xbox Game Pass' });
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.product.slug).toBe('xbox-game-pass');
+    });
+
+    it('CreateProductsSeed insere produtos com slug quando tabela está vazia', async () => {
+      const mockSave = vi.fn().mockResolvedValue([]);
+      const mockProductRepo = {
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn((d: any) => d),
+        save: mockSave,
+      };
+      const mockCategoryRepo = {
+        findOne: vi.fn().mockResolvedValue({ id: 1, name: 'Eletrônicos' }),
+      };
+      const mockSituationRepo = {
+        findOne: vi.fn().mockResolvedValue({ id: 1, name: 'Disponível' }),
+      };
+      const mockDataSource = {
+        getRepository: vi.fn((entity: any) => {
+          if (entity === Product) return mockProductRepo;
+          if (entity === ProductCategory) return mockCategoryRepo;
+          if (entity === ProductSituation) return mockSituationRepo;
+          return {};
+        }),
+      } as any;
+
+      const seed = new CreateProductsSeed(mockDataSource);
+      await seed.run(mockDataSource);
+
+      expect(mockSave).toHaveBeenCalledTimes(1);
+      expect(mockSave.mock.calls[0][0][0].slug).toBe('nintendo-shop');
     });
   });
 });

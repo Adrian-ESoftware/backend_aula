@@ -38,8 +38,8 @@ export class Product {
   @JoinColumn({ name: 'productCategoryId' })
   productCategory!: ProductCategory | null;
 
-  @Column({ type: 'varchar', length: 180, unique: true, nullable: true })
-  slug?: string | null;
+  @Column({ type: 'varchar', length: 255, unique: true })
+  slug!: string;
 
   @Column({ type: 'text', nullable: true })
   description?: string | null;
