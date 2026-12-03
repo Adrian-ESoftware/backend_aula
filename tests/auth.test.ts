@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import nodemailer from 'nodemailer';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app';
@@ -107,7 +108,7 @@ describe('Autenticação com JWT (Users.comparePassword, AuthService e AuthContr
     expect(typeof okRes.body.user.token).toBe('string');
   });
 
-  it('POST /recover-password valida Yup (400), retorna 404 para e-mail inexistente e 200 com key e url', async () => {
+  it('POST /recover-password valida Yup (400), retorna 404 para e-mail inexistente, 400 se envio falhar e 200 ao enviar e-mail', async () => {
     const emptyRes = await request(app).post('/recover-password').send({});
     expect(emptyRes.status).toBe(400);
     expect(emptyRes.body.errors.length).toBeGreaterThanOrEqual(2);
@@ -118,7 +119,7 @@ describe('Autenticação com JWT (Users.comparePassword, AuthService e AuthContr
     user.email = 'admin@example.com';
 
     const mockRepo = {
-      findOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user),
+      findOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user).mockResolvedValueOnce(user),
       save: vi.fn(async (u: any) => u),
     };
     vi.spyOn(AppDataSource, 'getRepository').mockReturnValue(mockRepo as any);
@@ -130,17 +131,30 @@ describe('Autenticação com JWT (Users.comparePassword, AuthService e AuthContr
     expect(notFoundRes.status).toBe(404);
     expect(notFoundRes.body.message).toBe('Usuário não encontrado.');
 
+    process.env.EMAIL_ADM = 'adm@example.com';
+    const sendMailMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('SMTP error'))
+      .mockResolvedValueOnce({ messageId: '123' });
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: sendMailMock } as any);
+
+    const failMailRes = await request(app).post('/recover-password').send({
+      email: 'admin@example.com',
+      urlRecoverPassword: 'http://localhost:3000/update-password',
+    });
+    expect(failMailRes.status).toBe(400);
+    expect(failMailRes.body.message).toContain('adm@example.com');
+
     const okRes = await request(app).post('/recover-password').send({
       email: 'admin@example.com',
       urlRecoverPassword: 'http://localhost:3000/update-password',
     });
     expect(okRes.status).toBe(200);
-    expect(okRes.body.message).toBe('Gerado o link para recuperar a senha!');
-    expect(okRes.body.key).toMatch(/^[a-f0-9]{64}$/);
-    expect(okRes.body.url).toBe(
-      `http://localhost:3000/update-password?key=${okRes.body.key}&email=admin@example.com`,
+    expect(okRes.body.message).toBe('E-mail enviado! Verifique sua caixa de entrada.');
+    expect(user.recoverPassword).toMatch(/^[a-f0-9]{64}$/);
+    expect(sendMailMock).toHaveBeenCalledTimes(2);
+    expect(sendMailMock.mock.calls[1][0].html).toContain(
+      `http://localhost:3000/update-password?key=${user.recoverPassword}&email=admin@example.com`,
     );
-    expect(user.recoverPassword).toBe(okRes.body.key);
-    expect(mockRepo.save).toHaveBeenCalledTimes(1);
   });
 });

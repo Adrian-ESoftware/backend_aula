@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Request, Response, Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt, { SignOptions } from 'jsonwebtoken';
+import nodemailer from 'nodemailer';
 import * as yup from 'yup';
 import { AppDataSource } from '../data-source';
 import { config } from '../config';
@@ -178,12 +179,37 @@ export const recoverPassword = async (req: Request, res: Response): Promise<void
     user.recoverPassword = crypto.randomBytes(32).toString('hex');
     await userRepository.save(user);
 
-    const url = `${data.urlRecoverPassword}?key=${user.recoverPassword}&email=${data.email}`;
+    const recoverUrl = `${data.urlRecoverPassword}?key=${user.recoverPassword}&email=${data.email}`;
+
+    const transporter = nodemailer.createTransport({
+      host: process.env.EMAIL_HOST,
+      port: Number(process.env.EMAIL_PORT),
+      secure: false,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    const messageContent = {
+      from: process.env.EMAIL_FROM,
+      to: data.email,
+      subject: 'Recuperar senha',
+      text: `Prezado(a) ${user.name},\n\nRecebemos sua solicitação de alteração de senha. Acesse o link para criar uma nova senha:\n\n${recoverUrl}`,
+      html: `<p>Prezado(a) ${user.name},</p><p>Recebemos sua solicitação de alteração de senha. Clique ou copie o link abaixo para criar uma nova senha:</p><p><a href="${recoverUrl}">${recoverUrl}</a></p>`,
+    };
+
+    try {
+      await transporter.sendMail(messageContent);
+    } catch {
+      res.status(400).json({
+        message: `E-mail não enviado, tente novamente ou contate ${process.env.EMAIL_ADM}.`,
+      });
+      return;
+    }
 
     res.status(200).json({
-      message: 'Gerado o link para recuperar a senha!',
-      url,
-      key: user.recoverPassword,
+      message: 'E-mail enviado! Verifique sua caixa de entrada.',
     });
   } catch (error: unknown) {
     if (error instanceof yup.ValidationError) {
