@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
 import {
+  BeforeInsert,
+  BeforeUpdate,
   Column,
   CreateDateColumn,
   Entity,
@@ -50,6 +52,14 @@ export class Users {
     onUpdate: 'CURRENT_TIMESTAMP',
   })
   updatedAt!: Date;
+
+  @BeforeInsert()
+  @BeforeUpdate()
+  async hashPassword(): Promise<void> {
+    if (this.password && !/^\$2[aby]\$\d{2}\$/.test(this.password)) {
+      this.password = await bcrypt.hash(this.password, 10);
+    }
+  }
 
   async comparePassword(password: string): Promise<boolean> {
     if (!this.password) return false;

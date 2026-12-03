@@ -698,6 +698,62 @@
             "description": "Gera token e link de recuperação de senha"
           },
           "response": []
+        },
+        {
+          "name": "Validate Recover Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"recoverPassword\": \"COLE_A_KEY_AQUI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{host}}/validate-recover-password",
+              "host": ["{{host}}"],
+              "path": ["validate-recover-password"]
+            },
+            "description": "Valida se a chave de recuperação de senha ainda é válida"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"recoverPassword\": \"COLE_A_KEY_AQUI\",\n  \"password\": \"novaSenha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{host}}/update-password",
+              "host": ["{{host}}"],
+              "path": ["update-password"]
+            },
+            "description": "Atualiza a senha do usuário e limpa o token recoverPassword"
+          },
+          "response": []
         }
       ]
     }

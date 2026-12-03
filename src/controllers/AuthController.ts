@@ -225,7 +225,110 @@ export const recoverPassword = async (req: Request, res: Response): Promise<void
   }
 };
 
+const validateRecoverPasswordSchema = yup.object({
+  email: yup
+    .string()
+    .trim()
+    .lowercase()
+    .required('O campo e-mail é obrigatório.')
+    .email('Informe um e-mail válido.'),
+  recoverPassword: yup
+    .string()
+    .trim()
+    .required('O campo recoverPassword é obrigatório.'),
+});
+
+const updatePasswordSchema = yup.object({
+  email: yup
+    .string()
+    .trim()
+    .lowercase()
+    .required('O campo e-mail é obrigatório.')
+    .email('Informe um e-mail válido.'),
+  recoverPassword: yup
+    .string()
+    .trim()
+    .required('O campo recoverPassword é obrigatório.'),
+  password: yup
+    .string()
+    .required('O campo senha é obrigatório.')
+    .min(6, 'O campo senha deve ter no mínimo 6 caracteres.'),
+});
+
+const handleRecoverValidationError = (res: Response, error: unknown, fallbackMessage: string): void => {
+  if (error instanceof yup.ValidationError) {
+    res.status(400).json({
+      message: error.errors?.[0] || error.message,
+      errors: error.errors,
+    });
+    return;
+  }
+
+  const message = error instanceof Error ? error.message : fallbackMessage;
+  res.status(500).json({ message });
+};
+
+export const validateRecoverPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await validateRecoverPasswordSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    const userRepository = AppDataSource.getRepository(Users);
+    const user = await userRepository.findOne({
+      where: {
+        email: data.email,
+        recoverPassword: data.recoverPassword,
+      },
+    });
+
+    if (!user) {
+      res.status(400).json({ message: 'A chave de recuperação de senha é inválida!' });
+      return;
+    }
+
+    res.status(200).json({ message: 'A chave de recuperação de senha é válida!' });
+  } catch (error: unknown) {
+    handleRecoverValidationError(res, error, 'Erro ao validar chave de recuperação de senha.');
+  }
+};
+
+export const updatePassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await updatePasswordSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    const userRepository = AppDataSource.getRepository(Users);
+    const user = await userRepository.findOne({
+      where: {
+        email: data.email,
+        recoverPassword: data.recoverPassword,
+      },
+    });
+
+    if (!user) {
+      res.status(400).json({ message: 'A chave de recuperação de senha é inválida!' });
+      return;
+    }
+
+    userRepository.merge(user, {
+      password: data.password,
+      recoverPassword: null,
+    });
+    await userRepository.save(user);
+
+    res.status(200).json({ message: 'Senha atualizada com sucesso!' });
+  } catch (error: unknown) {
+    handleRecoverValidationError(res, error, 'Erro ao atualizar senha.');
+  }
+};
+
 router.post('/recover-password', recoverPassword);
+router.post('/validate-recover-password', validateRecoverPassword);
+router.put('/update-password', updatePassword);
 
 export const AuthController = router;
 export default router;

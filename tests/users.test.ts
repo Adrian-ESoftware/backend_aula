@@ -195,7 +195,7 @@ describe('Users entity, controller and seed', () => {
 
       const okRes = await request(app).patch('/users-password/1').send({ password: 'novaSenha123' });
       expect(okRes.status).toBe(200);
-      expect(existingUser.password).toMatch(/^\$2[ab]\$/);
+      expect(existingUser.password).toBe('novaSenha123');
       expect(mockUsersRepo.save).toHaveBeenCalledTimes(1);
     });
   });

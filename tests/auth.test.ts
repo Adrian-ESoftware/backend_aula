@@ -157,4 +157,86 @@ describe('Autenticação com JWT (Users.comparePassword, AuthService e AuthContr
       `http://localhost:3000/update-password?key=${user.recoverPassword}&email=admin@example.com`,
     );
   });
+
+  it('Users.hashPassword criptografa senha em texto plano e evita duplo hash', async () => {
+    const user = new Users();
+    user.password = '123456';
+    await user.hashPassword();
+
+    expect(user.password).toMatch(/^\$2[aby]\$/);
+    const firstHash = user.password;
+
+    await user.hashPassword();
+    expect(user.password).toBe(firstHash);
+  });
+
+  it('POST /validate-recover-password valida Yup (400), retorna 400 para chave inválida e 200 para chave válida', async () => {
+    const emptyRes = await request(app).post('/validate-recover-password').send({});
+    expect(emptyRes.status).toBe(400);
+
+    const user = new Users();
+    user.id = 1;
+    user.email = 'admin@example.com';
+    user.recoverPassword = 'valid-key-123';
+
+    const mockRepo = {
+      findOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user),
+    };
+    vi.spyOn(AppDataSource, 'getRepository').mockReturnValue(mockRepo as any);
+
+    const invalidRes = await request(app).post('/validate-recover-password').send({
+      email: 'admin@example.com',
+      recoverPassword: 'wrong-key',
+    });
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.message).toBe('A chave de recuperação de senha é inválida!');
+
+    const okRes = await request(app).post('/validate-recover-password').send({
+      email: 'admin@example.com',
+      recoverPassword: 'valid-key-123',
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.message).toBe('A chave de recuperação de senha é válida!');
+  });
+
+  it('PUT /update-password valida Yup (400), retorna 400 para chave inválida, atualiza senha e limpa recoverPassword (200)', async () => {
+    const emptyRes = await request(app).put('/update-password').send({
+      email: 'admin@example.com',
+      recoverPassword: 'key',
+      password: '123',
+    });
+    expect(emptyRes.status).toBe(400);
+
+    const user = new Users();
+    user.id = 1;
+    user.email = 'admin@example.com';
+    user.recoverPassword = 'valid-key-123';
+    user.password = 'old-hash';
+
+    const mockRepo = {
+      findOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user),
+      merge: vi.fn((entity: any, partial: any) => Object.assign(entity, partial)),
+      save: vi.fn(async (u: any) => u),
+    };
+    vi.spyOn(AppDataSource, 'getRepository').mockReturnValue(mockRepo as any);
+
+    const invalidRes = await request(app).put('/update-password').send({
+      email: 'admin@example.com',
+      recoverPassword: 'wrong-key',
+      password: 'novaSenha123',
+    });
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.message).toBe('A chave de recuperação de senha é inválida!');
+
+    const okRes = await request(app).put('/update-password').send({
+      email: 'admin@example.com',
+      recoverPassword: 'valid-key-123',
+      password: 'novaSenha123',
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.message).toBe('Senha atualizada com sucesso!');
+    expect(user.password).toBe('novaSenha123');
+    expect(user.recoverPassword).toBeNull();
+    expect(mockRepo.save).toHaveBeenCalledTimes(1);
+  });
 });

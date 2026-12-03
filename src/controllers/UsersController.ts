@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { Request, Response, Router } from 'express';
 import { Not } from 'typeorm';
 import * as yup from 'yup';
@@ -142,12 +141,10 @@ router.post('/users', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const hashedPassword = await bcrypt.hash(data.password, 10);
-
     const newUser = userRepository.create({
       name: data.name,
       email: data.email,
-      password: hashedPassword,
+      password: data.password,
       situationId: situation.id,
       situation,
     });
@@ -237,7 +234,7 @@ const editUserPassword = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    user.password = await bcrypt.hash(data.password, 10);
+    user.password = data.password;
     await userRepository.save(user);
 
     res.status(200).json({ message: 'Senha atualizada com sucesso!' });
