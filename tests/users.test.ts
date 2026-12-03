@@ -175,6 +175,29 @@ describe('Users entity, controller and seed', () => {
       const notFoundRes = await request(app).delete('/users/4');
       expect(notFoundRes.status).toBe(404);
     });
+
+    it('PATCH /users/edit-password/:id valida senha com Yup, retorna 404 se usuário não existir e salva hash bcrypt (200)', async () => {
+      const emptyRes = await request(app).patch('/users/edit-password/1').send({});
+      expect(emptyRes.status).toBe(400);
+
+      const shortRes = await request(app).patch('/users/edit-password/1').send({ password: '123' });
+      expect(shortRes.status).toBe(400);
+
+      const existingUser = { id: 1, name: 'Admin', email: 'admin@example.com', password: 'old' };
+      const mockUsersRepo = {
+        findOneBy: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(existingUser),
+        save: vi.fn(async (u: any) => u),
+      };
+      vi.spyOn(AppDataSource, 'getRepository').mockReturnValue(mockUsersRepo as any);
+
+      const notFoundRes = await request(app).patch('/users/edit-password/999').send({ password: 'novaSenha123' });
+      expect(notFoundRes.status).toBe(404);
+
+      const okRes = await request(app).patch('/users-password/1').send({ password: 'novaSenha123' });
+      expect(okRes.status).toBe(200);
+      expect(existingUser.password).toMatch(/^\$2[ab]\$/);
+      expect(mockUsersRepo.save).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('CreateUsersSeed', () => {

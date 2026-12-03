@@ -597,6 +597,34 @@
           "response": []
         },
         {
+          "name": "Edit Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"novaSenha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{host}}/users/edit-password/1",
+              "host": ["{{host}}"],
+              "path": ["users", "edit-password", "1"]
+            },
+            "description": "Alteração exclusiva de senha do usuário com hash bcrypt"
+          },
+          "response": []
+        },
+        {
           "name": "Delete",
           "request": {
             "method": "DELETE",

@@ -39,10 +39,13 @@ const createUserSchema = yup.object({
 
 const updateUserSchema = yup.object({
   ...baseUserFields,
+});
+
+const editPasswordSchema = yup.object({
   password: yup
     .string()
-    .min(6, 'O campo senha deve ter no mínimo 6 caracteres.')
-    .optional(),
+    .required('O campo senha é obrigatório.')
+    .min(6, 'O campo senha deve ter no mínimo 6 caracteres.'),
 });
 
 const parseUserId = (rawId: string | string[]): number | null => {
@@ -203,9 +206,6 @@ router.put('/users/:id', async (req: Request, res: Response): Promise<void> => {
     user.email = data.email;
     user.situationId = situation.id;
     user.situation = situation;
-    if (data.password) {
-      user.password = await bcrypt.hash(data.password, 10);
-    }
 
     const updatedUser = await userRepository.save(user);
 
@@ -218,7 +218,38 @@ router.put('/users/:id', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// 5. DELETE /users/:id - Exclusão
+// 5. PATCH /users/edit-password/:id e /users-password/:id - Alteração exclusiva de senha
+const editUserPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = parseUserId(req.params.id);
+    if (!id) {
+      res.status(400).json({ message: 'ID de usuário inválido.' });
+      return;
+    }
+
+    const data = await editPasswordSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+
+    const userRepository = AppDataSource.getRepository(Users);
+    const user = await userRepository.findOneBy({ id });
+
+    if (!user) {
+      res.status(404).json({ message: 'Usuário não encontrado.' });
+      return;
+    }
+
+    user.password = await bcrypt.hash(data.password, 10);
+    await userRepository.save(user);
+
+    res.status(200).json({ message: 'Senha atualizada com sucesso!' });
+  } catch (error: unknown) {
+    handleValidationOrServerError(res, error, 'Erro ao atualizar senha do usuário.');
+  }
+};
+
+router.patch('/users/edit-password/:id', editUserPassword);
+router.patch('/users-password/:id', editUserPassword);
+
+// 6. DELETE /users/:id - Exclusão
 router.delete('/users/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const id = parseUserId(req.params.id);
