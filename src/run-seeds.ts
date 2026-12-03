@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { AppDataSource } from './data-source';
 import { CreateSituationsSeeds } from './seeds/create-situations-seeds';
+import { CreateUsersSeed } from './seeds/CreateUsersSeed';
 import { CreateProductSituationsSeeds } from './seeds/create-product-situations-seeds';
 import { CreateProductCategoriesSeeds } from './seeds/create-product-categories-seeds';
 
@@ -13,6 +14,10 @@ const run = async (): Promise<void> => {
     console.log('Executando seeds de situações de usuários...');
     const situationsSeed = new CreateSituationsSeeds(AppDataSource);
     await situationsSeed.execute();
+
+    console.log('Executando seeds de usuários...');
+    const usersSeed = new CreateUsersSeed(AppDataSource);
+    await usersSeed.run(AppDataSource);
 
     console.log('Executando seeds de situações de produtos...');
     const productSituationsSeed = new CreateProductSituationsSeeds(AppDataSource);

@@ -8,6 +8,7 @@ import { ProductCategoryController } from './controllers/ProductCategoryControll
 import { ProductSituationController } from './controllers/ProductSituationController';
 import { ProductController } from './controllers/ProductController';
 import { TestConnectionController } from './controllers/TestConnectionController';
+import UsersController from './controllers/UsersController';
 
 export const app = express();
 
@@ -25,6 +26,7 @@ app.use('/situations', SituationController);
 app.use('/product-categories', ProductCategoryController);
 app.use('/product-situations', ProductSituationController);
 app.use('/products', ProductController);
+app.use('/', UsersController);
 
 app.use((_req, _res, next) => next(new AppError('Rota não encontrada.', 404)));
 

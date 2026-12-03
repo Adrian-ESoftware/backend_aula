@@ -73,7 +73,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const input = await validateBody(loginSchema, req.body);
     const user = await users().findOne({ where: { email: input.email.toLowerCase() } });
-    if (!user || !(await bcrypt.compare(input.password, user.password))) {
+    if (!user || !user.password || !(await bcrypt.compare(input.password, user.password))) {
       throw new AppError('E-mail ou senha inválidos.', 401);
     }
     res.json({ user: publicUser(user), token: signToken(user) });
