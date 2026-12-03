@@ -2,7 +2,15 @@ import 'reflect-metadata';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { AppError } from './errors';
-import { AuthController, recoverPassword, updatePassword, validateRecoverPassword } from './controllers/AuthController';
+import {
+  AuthController,
+  createNewUser,
+  recoverPassword,
+  updatePassword,
+  validateRecoverPassword,
+  validateTokenHandler,
+} from './controllers/AuthController';
+import { verifyToken } from './middleware/auth';
 import { SituationController } from './controllers/SituationController';
 import { ProductCategoryController } from './controllers/ProductCategoryController';
 import { ProductSituationController } from './controllers/ProductSituationController';
@@ -25,6 +33,8 @@ app.use('/auth', AuthController);
 app.post('/recover-password', recoverPassword);
 app.post('/validate-recover-password', validateRecoverPassword);
 app.put('/update-password', updatePassword);
+app.get('/validate-token', verifyToken, validateTokenHandler);
+app.post('/new-user', createNewUser);
 app.use('/situations', SituationController);
 app.use('/product-categories', ProductCategoryController);
 app.use('/product-situations', ProductSituationController);

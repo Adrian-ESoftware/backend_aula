@@ -7,8 +7,9 @@ import * as yup from 'yup';
 import { AppDataSource } from '../data-source';
 import { config } from '../config';
 import { AppError } from '../errors';
-import { requireAuth } from '../middleware/auth';
+import { AuthRequest, requireAuth, verifyToken } from '../middleware/auth';
 import { asyncHandler, createRecoveryToken, hashRecoveryToken, validateBody } from '../utils';
+import { Situation } from '../entity/Situation';
 import { Users } from '../entity/Users';
 import { AuthService } from '../services/AuthService';
 
@@ -326,9 +327,86 @@ export const updatePassword = async (req: Request, res: Response): Promise<void>
   }
 };
 
+const newUserSchema = yup.object({
+  name: yup
+    .string()
+    .trim()
+    .required('O campo nome é obrigatório.')
+    .min(3, 'O nome deve ter pelo menos 3 caracteres.'),
+  email: yup
+    .string()
+    .trim()
+    .lowercase()
+    .required('O campo e-mail é obrigatório.')
+    .email('Informe um e-mail válido.'),
+  password: yup
+    .string()
+    .required('O campo senha é obrigatório.')
+    .min(6, 'O campo senha deve ter no mínimo 6 caracteres.'),
+  situation: yup
+    .number()
+    .typeError('O campo situação deve ser um ID numérico válido.')
+    .integer('O campo situação deve ser um número inteiro.')
+    .positive('O campo situação deve ser um ID válido.')
+    .default(1),
+});
+
+export const validateTokenHandler = (req: AuthRequest, res: Response): void => {
+  res.status(200).json({
+    message: 'Token válido!',
+    userId: req.user?.id ?? req.userId,
+  });
+};
+
+export const createNewUser = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await newUserSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    const userRepository = AppDataSource.getRepository(Users);
+    const existingUser = await userRepository.findOne({
+      where: { email: data.email },
+    });
+
+    if (existingUser) {
+      res.status(400).json({ message: 'Já existe um usuário cadastrado com este e-mail.' });
+      return;
+    }
+
+    const situationRepository = AppDataSource.getRepository(Situation);
+    const situation = await situationRepository.findOneBy({ id: data.situation });
+
+    if (!situation) {
+      res.status(400).json({ message: 'Situação informada não encontrada.' });
+      return;
+    }
+
+    const newUser = userRepository.create({
+      name: data.name,
+      email: data.email,
+      password: data.password,
+      situationId: situation.id,
+      situation,
+    });
+
+    await userRepository.save(newUser);
+
+    res.status(201).json({
+      message: 'Usuário cadastrado com sucesso!',
+      user: newUser,
+    });
+  } catch (error: unknown) {
+    handleRecoverValidationError(res, error, 'Erro ao cadastrar usuário.');
+  }
+};
+
 router.post('/recover-password', recoverPassword);
 router.post('/validate-recover-password', validateRecoverPassword);
 router.put('/update-password', updatePassword);
+router.get('/validate-token', verifyToken, validateTokenHandler);
+router.post('/new-user', createNewUser);
 
 export const AuthController = router;
 export default router;

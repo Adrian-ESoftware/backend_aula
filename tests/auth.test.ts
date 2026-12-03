@@ -6,6 +6,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app';
 import { AppDataSource } from '../src/data-source';
+import { Situation } from '../src/entity/Situation';
 import { Users } from '../src/entity/Users';
 import { AuthService } from '../src/services/AuthService';
 
@@ -238,5 +239,63 @@ describe('Autenticação com JWT (Users.comparePassword, AuthService e AuthContr
     expect(user.password).toBe('novaSenha123');
     expect(user.recoverPassword).toBeNull();
     expect(mockRepo.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('GET /validate-token retorna 401 sem token/inválido e 200 com userId para token válido', async () => {
+    process.env.JWT_SECRET = 'test-secret-key';
+
+    const noTokenRes = await request(app).get('/validate-token');
+    expect(noTokenRes.status).toBe(401);
+
+    const badTokenRes = await request(app)
+      .get('/validate-token')
+      .set('Authorization', 'Bearer invalid-token');
+    expect(badTokenRes.status).toBe(401);
+
+    const validToken = jwt.sign({ id: 7, userId: 7 }, 'test-secret-key', { expiresIn: '1h' });
+    const okRes = await request(app)
+      .get('/validate-token')
+      .set('Authorization', `Bearer ${validToken}`);
+    expect(okRes.status).toBe(200);
+    expect(okRes.body).toEqual({
+      message: 'Token válido!',
+      userId: 7,
+    });
+  });
+
+  it('POST /new-user permite cadastro público com situação padrão 1 e bloqueia e-mail duplicado', async () => {
+    const mockUsersRepo = {
+      findOne: vi.fn().mockResolvedValueOnce({ id: 1, email: 'dup@example.com' }).mockResolvedValueOnce(null),
+      create: vi.fn((data: any) => ({ id: 10, ...data })),
+      save: vi.fn(async (u: any) => u),
+    };
+    const mockSituationRepo = {
+      findOneBy: vi.fn().mockResolvedValue({ id: 1, nameSituation: 'Ativo' }),
+    };
+
+    vi.spyOn(AppDataSource, 'getRepository').mockImplementation((entity: any) => {
+      if (entity === Users) return mockUsersRepo as any;
+      if (entity === Situation) return mockSituationRepo as any;
+      return {} as any;
+    });
+
+    const invalidRes = await request(app).post('/new-user').send({ name: 'Jo', email: 'bad', password: '123' });
+    expect(invalidRes.status).toBe(400);
+
+    const dupRes = await request(app).post('/new-user').send({
+      name: 'Usuário Novo',
+      email: 'dup@example.com',
+      password: '123456',
+    });
+    expect(dupRes.status).toBe(400);
+
+    const okRes = await request(app).post('/new-user').send({
+      name: 'Usuário Novo',
+      email: 'novo@example.com',
+      password: '123456',
+    });
+    expect(okRes.status).toBe(201);
+    expect(okRes.body.message).toBe('Usuário cadastrado com sucesso!');
+    expect(okRes.body.user.situationId).toBe(1);
   });
 });

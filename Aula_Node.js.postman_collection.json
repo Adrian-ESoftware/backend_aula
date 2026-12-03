@@ -754,6 +754,53 @@
             "description": "Atualiza a senha do usuário e limpa o token recoverPassword"
           },
           "response": []
+        },
+        {
+          "name": "Validate Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/validate-token",
+              "host": ["{{host}}"],
+              "path": ["validate-token"]
+            },
+            "description": "Valida se o token JWT enviado no header Authorization ainda é válido"
+          },
+          "response": []
+        },
+        {
+          "name": "New User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Novo Usuário\",\n  \"email\": \"novousuario@example.com\",\n  \"password\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{host}}/new-user",
+              "host": ["{{host}}"],
+              "path": ["new-user"]
+            },
+            "description": "Cadastro público de usuário sem necessidade de autenticação"
+          },
+          "response": []
         }
       ]
     }

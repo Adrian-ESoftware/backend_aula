@@ -7,11 +7,17 @@ declare global {
   namespace Express {
     interface Request {
       userId?: number;
+      user?: { id: number };
     }
   }
 }
 
-export const requireAuth = (req: Request, _res: Response, next: NextFunction): void => {
+export interface AuthRequest extends Request {
+  userId?: number;
+  user?: { id: number };
+}
+
+export const verifyToken = (req: AuthRequest, _res: Response, next: NextFunction): void => {
   const authorization = req.header('authorization');
   if (!authorization?.startsWith('Bearer ')) {
     next(new AppError('Token de autenticação não informado.', 401));
@@ -19,13 +25,21 @@ export const requireAuth = (req: Request, _res: Response, next: NextFunction): v
   }
 
   try {
-    const payload = jwt.verify(authorization.slice(7), config.jwtSecret);
-    if (typeof payload === 'string' || typeof payload.userId !== 'number') {
+    const secret = process.env.JWT_SECRET || config.jwtSecret;
+    const payload = jwt.verify(authorization.slice(7), secret);
+    if (typeof payload === 'string') {
       throw new Error('Payload inválido');
     }
-    req.userId = payload.userId;
+    const id = typeof payload.userId === 'number' ? payload.userId : payload.id;
+    if (typeof id !== 'number') {
+      throw new Error('Payload inválido');
+    }
+    req.userId = id;
+    req.user = { id };
     next();
   } catch {
     next(new AppError('Token de autenticação inválido ou expirado.', 401));
   }
 };
+
+export const requireAuth = verifyToken;
