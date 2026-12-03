@@ -81,7 +81,7 @@ router.get('/users', async (req: Request, res: Response): Promise<void> => {
       page,
       limit,
       { id: 'DESC' },
-      { situation: true },
+      ['situation'],
     );
 
     res.status(200).json(result);
@@ -103,7 +103,7 @@ router.get('/users/:id', async (req: Request, res: Response): Promise<void> => {
     const userRepository = AppDataSource.getRepository(Users);
     const user = await userRepository.findOne({
       where: { id },
-      relations: { situation: true },
+      relations: ['situation'],
     });
 
     if (!user) {

@@ -14,7 +14,7 @@ export class PaginationService {
     page: number = 1,
     limit: number = 10,
     order: FindOptionsOrder<T> = {},
-    relations?: FindOptionsRelations<T>
+    relations?: FindOptionsRelations<T> | string[]
   ): Promise<PaginationResult<T>> {
     const totalRecords = await repository.count();
     const lastPage = Math.ceil(totalRecords / limit);

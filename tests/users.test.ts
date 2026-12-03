@@ -37,6 +37,9 @@ describe('Users entity, controller and seed', () => {
       const response = await request(app).get('/users');
 
       expect(response.status).toBe(200);
+      expect(mockUsersRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ relations: ['situation'] }),
+      );
       expect(response.body).toEqual({
         error: false,
         data: [{ id: 1, name: 'Admin', email: 'admin@example.com' }],
@@ -58,6 +61,10 @@ describe('Users entity, controller and seed', () => {
       const okRes = await request(app).get('/users/1');
       expect(okRes.status).toBe(200);
       expect(okRes.body.id).toBe(1);
+      expect(mockUsersRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 1 },
+        relations: ['situation'],
+      });
 
       const notFoundRes = await request(app).get('/users/999');
       expect(notFoundRes.status).toBe(404);
@@ -310,6 +317,40 @@ describe('Users entity, controller and seed', () => {
 
       expect(mockSave).toHaveBeenCalledTimes(1);
       expect(mockSave.mock.calls[0][0][0].slug).toBe('nintendo-shop');
+    });
+
+    it('GET /products e GET /products/:id carregam relacionamentos productCategory e productSituation', async () => {
+      const mockProductRepo = {
+        count: vi.fn().mockResolvedValue(1),
+        find: vi.fn().mockResolvedValue([
+          {
+            id: 1,
+            name: 'Nintendo Shop',
+            productCategory: { id: 1, name: 'Eletrônicos' },
+            productSituation: { id: 1, name: 'Disponível' },
+          },
+        ]),
+        findOne: vi.fn().mockResolvedValue({
+          id: 1,
+          name: 'Nintendo Shop',
+          productCategory: { id: 1, name: 'Eletrônicos' },
+          productSituation: { id: 1, name: 'Disponível' },
+        }),
+      };
+      vi.spyOn(AppDataSource, 'getRepository').mockReturnValue(mockProductRepo as any);
+
+      const listRes = await request(app).get('/products');
+      expect(listRes.status).toBe(200);
+      expect(mockProductRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ relations: ['productCategory', 'productSituation'] }),
+      );
+
+      const viewRes = await request(app).get('/products/1');
+      expect(viewRes.status).toBe(200);
+      expect(mockProductRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 1 },
+        relations: ['productCategory', 'productSituation'],
+      });
     });
   });
 });

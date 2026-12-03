@@ -30,7 +30,7 @@ const listProducts = async (req: Request, res: Response): Promise<void> => {
       Number(page) || 1,
       Number(limit) || 10,
       { id: 'DESC' },
-      { productCategory: true, productSituation: true },
+      ['productCategory', 'productSituation'],
     );
 
     res.status(200).json(result);
@@ -63,10 +63,7 @@ const viewProduct = async (req: Request, res: Response): Promise<void> => {
     const repository = AppDataSource.getRepository(Product);
     const product = await repository.findOne({
       where: { id: parsedId },
-      relations: {
-        productCategory: true,
-        productSituation: true,
-      },
+      relations: ['productCategory', 'productSituation'],
     });
 
     if (!product) {
