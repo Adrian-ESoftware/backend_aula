@@ -106,4 +106,41 @@ describe('Autenticação com JWT (Users.comparePassword, AuthService e AuthContr
     expect(okRes.body.user.email).toBe('admin@example.com');
     expect(typeof okRes.body.user.token).toBe('string');
   });
+
+  it('POST /recover-password valida Yup (400), retorna 404 para e-mail inexistente e 200 com key e url', async () => {
+    const emptyRes = await request(app).post('/recover-password').send({});
+    expect(emptyRes.status).toBe(400);
+    expect(emptyRes.body.errors.length).toBeGreaterThanOrEqual(2);
+
+    const user = new Users();
+    user.id = 1;
+    user.name = 'Admin';
+    user.email = 'admin@example.com';
+
+    const mockRepo = {
+      findOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user),
+      save: vi.fn(async (u: any) => u),
+    };
+    vi.spyOn(AppDataSource, 'getRepository').mockReturnValue(mockRepo as any);
+
+    const notFoundRes = await request(app).post('/recover-password').send({
+      email: 'naoexiste@example.com',
+      urlRecoverPassword: 'http://localhost:3000/update-password',
+    });
+    expect(notFoundRes.status).toBe(404);
+    expect(notFoundRes.body.message).toBe('Usuário não encontrado.');
+
+    const okRes = await request(app).post('/recover-password').send({
+      email: 'admin@example.com',
+      urlRecoverPassword: 'http://localhost:3000/update-password',
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.message).toBe('Gerado o link para recuperar a senha!');
+    expect(okRes.body.key).toMatch(/^[a-f0-9]{64}$/);
+    expect(okRes.body.url).toBe(
+      `http://localhost:3000/update-password?key=${okRes.body.key}&email=admin@example.com`,
+    );
+    expect(user.recoverPassword).toBe(okRes.body.key);
+    expect(mockRepo.save).toHaveBeenCalledTimes(1);
+  });
 });

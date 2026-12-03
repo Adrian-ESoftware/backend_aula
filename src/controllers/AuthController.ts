@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Request, Response, Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt, { SignOptions } from 'jsonwebtoken';
@@ -143,6 +144,62 @@ router.post(
     res.json({ message: 'Senha redefinida com sucesso.' });
   }),
 );
+
+const recoverPasswordSchema = yup.object({
+  email: yup
+    .string()
+    .trim()
+    .lowercase()
+    .required('O campo e-mail é obrigatório.')
+    .email('Informe um e-mail válido.'),
+  urlRecoverPassword: yup
+    .string()
+    .trim()
+    .required('O campo urlRecoverPassword é obrigatório.'),
+});
+
+export const recoverPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await recoverPasswordSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    const userRepository = AppDataSource.getRepository(Users);
+    const user = await userRepository.findOne({
+      where: { email: data.email },
+    });
+
+    if (!user) {
+      res.status(404).json({ message: 'Usuário não encontrado.' });
+      return;
+    }
+
+    user.recoverPassword = crypto.randomBytes(32).toString('hex');
+    await userRepository.save(user);
+
+    const url = `${data.urlRecoverPassword}?key=${user.recoverPassword}&email=${data.email}`;
+
+    res.status(200).json({
+      message: 'Gerado o link para recuperar a senha!',
+      url,
+      key: user.recoverPassword,
+    });
+  } catch (error: unknown) {
+    if (error instanceof yup.ValidationError) {
+      res.status(400).json({
+        message: error.errors?.[0] || error.message,
+        errors: error.errors,
+      });
+      return;
+    }
+
+    const message = error instanceof Error ? error.message : 'Erro ao gerar link de recuperação de senha.';
+    res.status(500).json({ message });
+  }
+};
+
+router.post('/recover-password', recoverPassword);
 
 export const AuthController = router;
 export default router;

@@ -670,6 +670,34 @@
             "description": "Autenticação de usuário com geração de token JWT"
           },
           "response": []
+        },
+        {
+          "name": "Recover Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"urlRecoverPassword\": \"http://localhost:3000/update-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{host}}/recover-password",
+              "host": ["{{host}}"],
+              "path": ["recover-password"]
+            },
+            "description": "Gera token e link de recuperação de senha"
+          },
+          "response": []
         }
       ]
     }

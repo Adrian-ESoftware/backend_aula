@@ -17,12 +17,12 @@ describe('Users entity, controller and seed', () => {
     vi.restoreAllMocks();
   });
 
-  it('possui o campo recover_password na entidade Users', () => {
+  it('possui o campo recoverPassword único e nullable na entidade Users', () => {
     const column = getMetadataArgsStorage().columns.find(
       (col) => col.target === Users && col.propertyName === 'recoverPassword',
     );
     expect(column).toBeDefined();
-    expect(column?.options.name).toBe('recover_password');
+    expect(column?.options.unique).toBe(true);
     expect(column?.options.nullable).toBe(true);
   });
 
