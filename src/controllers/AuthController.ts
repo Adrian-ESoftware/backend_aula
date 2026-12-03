@@ -8,6 +8,7 @@ import { AppError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import { asyncHandler, createRecoveryToken, hashRecoveryToken, validateBody } from '../utils';
 import { Users } from '../entity/Users';
+import { AuthService } from '../services/AuthService';
 
 const router = Router();
 const users = (): ReturnType<typeof AppDataSource.getRepository<Users>> =>
@@ -17,11 +18,6 @@ const registerSchema = yup.object({
   name: yup.string().trim().min(2).max(120).required(),
   email: yup.string().trim().lowercase().email().max(180).required(),
   password: yup.string().min(8).max(100).required(),
-});
-
-const loginSchema = yup.object({
-  email: yup.string().trim().lowercase().email().required(),
-  password: yup.string().required(),
 });
 
 const forgotSchema = yup.object({
@@ -68,17 +64,27 @@ router.post(
   }),
 );
 
-router.post(
-  '/login',
-  asyncHandler(async (req: Request, res: Response) => {
-    const input = await validateBody(loginSchema, req.body);
-    const user = await users().findOne({ where: { email: input.email.toLowerCase() } });
-    if (!user || !user.password || !(await bcrypt.compare(input.password, user.password))) {
-      throw new AppError('E-mail ou senha inválidos.', 401);
+router.post('/login', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email, password } = req.body ?? {};
+
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string' || !email.trim()) {
+      res.status(400).json({ message: 'E-mail e senha são obrigatórios.' });
+      return;
     }
-    res.json({ user: publicUser(user), token: signToken(user) });
-  }),
-);
+
+    const authService = new AuthService();
+    const userData = await authService.login(email, password);
+
+    res.status(200).json({
+      message: 'Login realizado com sucesso!',
+      user: userData,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Erro ao realizar login.';
+    res.status(401).json({ message });
+  }
+});
 
 router.get(
   '/me',

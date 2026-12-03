@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import {
   Column,
   CreateDateColumn,
@@ -49,6 +50,11 @@ export class Users {
     onUpdate: 'CURRENT_TIMESTAMP',
   })
   updatedAt!: Date;
+
+  async comparePassword(password: string): Promise<boolean> {
+    if (!this.password) return false;
+    return bcrypt.compare(password, this.password);
+  }
 }
 
 export { Users as User };
